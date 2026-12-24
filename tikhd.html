@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>tikhd — без сервера</title>
+<title>tikhd — no server</title>
 <style>
   :root{
     --bg:#0c0d11; --card:#15171d; --card2:#1b1e26; --line:#262a34;
@@ -85,38 +85,38 @@
 <div class="wrap">
   <header>
     <div class="logo">tikhd<span>.</span></div>
-    <div class="sub">один файл, без сервера и установки</div>
+    <div class="sub">one file, no server, no install</div>
   </header>
-  <p class="note">html + css + js. открывается двойным кликом, работает из файла. Сторонние сервисы — только по явному выбору.</p>
+  <p class="note">html + css + js. opens by double-click, works from file://. Third-party services only on explicit opt-in.</p>
 
   <section class="card">
     <div class="row">
       <input id="url" autofocus spellcheck="false"
-             placeholder="https://www.tiktok.com/@user/video/7... или vm.tiktok.com/...">
-      <button class="primary" id="go">Разобрать</button>
+             placeholder="https://www.tiktok.com/@user/video/7... or vm.tiktok.com/...">
+      <button class="primary" id="go">Resolve</button>
     </div>
     <details>
-      <summary>настройки</summary>
+      <summary>settings</summary>
       <div class="grid">
-        <label>приоритет
+        <label>priority
           <select id="sort">
-            <option value="resolution">сначала разрешение</option>
-            <option value="bitrate">сначала битрейт</option>
+            <option value="resolution">resolution first</option>
+            <option value="bitrate">bitrate first</option>
           </select>
         </label>
-        <label>кодек
+        <label>codec
           <select id="codec">
-            <option value="auto">как есть</option>
-            <option value="h264">только h264</option>
-            <option value="hevc">только h265</option>
+            <option value="auto">as-is</option>
+            <option value="h264">h264 only</option>
+            <option value="hevc">h265 only</option>
           </select>
         </label>
       </div>
-      <label class="chkline"><input type="checkbox" id="useproxy"> использовать r.jina.ai
-        (сторонний сервис — ссылка на пост уходит на r.jina.ai)</label>
-      <p class="hint">По умолчанию страница запрашивается напрямую с TikTok (из файла браузер
-        обычно блокирует это через CORS). Можно включить r.jina.ai или вставить html
-        страницы вручную ниже — последний способ работает всегда.</p>
+      <label class="chkline"><input type="checkbox" id="useproxy"> use r.jina.ai
+        (third party — the post URL is sent to r.jina.ai)</label>
+      <p class="hint">By default the page is fetched directly from TikTok (from file:// the browser
+        usually blocks this via CORS). You can enable r.jina.ai or paste the page HTML
+        manually below — the manual way always works.</p>
     </details>
     <div class="err hidden" id="err"></div>
   </section>
@@ -132,15 +132,15 @@
     </div>
     <div class="list" id="list"></div>
     <div class="actions">
-      <button class="primary" id="dl">Скачать</button>
-      <button class="sm" id="copy">копировать ссылку</button>
-      <button class="sm" id="open">открыть в новой вкладке</button>
+      <button class="primary" id="dl">Download</button>
+      <button class="sm" id="copy">copy link</button>
+      <button class="sm" id="open">open in new tab</button>
     </div>
     <div class="save hidden" id="save">
-      Браузер не даёт странице писать файл на диск напрямую (CORS на CDN открыт только
-      для tiktok.com), поэтому: если открылось видео — правый клик → <b>«Сохранить видео как…»</b>.
-      Либо скопируй ссылку и отдай её <code>curl -O</code>, <code>wget</code>, aria2 или IDM —
-      так скачается сразу в максимальном качестве.
+      Browsers do not let pages write files to disk directly (CDN CORS allows only
+      tiktok.com), so: if the video opened — right-click → <b>“Save video as…”</b>.
+      Or copy the link and pass it to <code>curl -O</code>, <code>wget</code>, aria2 or IDM —
+      it downloads at the maximum quality.
       <div class="mirrors" id="mirrors"></div>
     </div>
     <video id="player" class="hidden" controls playsinline></video>
@@ -148,18 +148,18 @@
 
   <section class="card">
     <details id="manualBox">
-      <summary>вставить html страницы вручную (работает всегда)</summary>
-      <p class="hint">Открой пост в браузере → Ctrl+U (исходный код) → Ctrl+A → Ctrl+C → вставь сюда.
-        Или сохрани страницу через Ctrl+S и перетащи .html файл в поле ниже.</p>
+      <summary>paste page HTML manually (always works)</summary>
+      <p class="hint">Open the post in a browser → Ctrl+U (source code) → Ctrl+A → Ctrl+C → paste here.
+        Or save the page with Ctrl+S and drop the .html file below.</p>
       <textarea id="raw" spellcheck="false" placeholder="<!doctype html>…"></textarea>
-      <div class="drop" id="drop">перетащи сюда .html файл</div>
+      <div class="drop" id="drop">drop .html file here</div>
       <div class="actions" style="margin-top:10px">
-        <button class="primary" id="parseRaw">Разобрать вставленное</button>
+        <button class="primary" id="parseRaw">Parse pasted HTML</button>
       </div>
     </details>
   </section>
 
-  <footer>ничего не устанавливается и никуда не логинится · данные поста берутся из его же html</footer>
+  <footer>nothing to install, no login · post data comes from its own HTML</footer>
 </div>
 
 <script>
@@ -178,15 +178,15 @@ const human = (n) => {
   while (x >= 1024 && i < u.length - 1) { x /= 1024; i++; }
   return (i ? x.toFixed(1) : x) + ' ' + u[i];
 };
-const mbps = (b) => b ? (b / 1e6).toFixed(2) + ' Мбит/с' : '?';
+const mbps = (b) => b ? (b / 1e6).toFixed(2) + ' Mbps' : '?';
 
 function statusText(c) {
-  const m = {10204:'пост удалён или недоступен в регионе', 10216:'пост приватный',
-             10221:'нужен логин', 10222:'пост приватный'};
+  const m = {10204:'post deleted or unavailable in this region', 10216:'private post',
+             10221:'login required', 10222:'private post'};
   return m[c] || ('statusCode=' + c);
 }
 
-/* ---------- разбор html ---------- */
+/* ---------- parse html ---------- */
 
 function scriptJson(html, id) {
   const re = new RegExp('<script[^>]+id="' + id + '"[^>]*>([\\s\\S]*?)<\\/script>');
@@ -278,7 +278,7 @@ function pick(vs, codec, sort) {
   return pool.slice().sort((a, b) => cmp(key(a), key(b))).pop();
 }
 
-/* ---------- загрузка страницы ---------- */
+/* ---------- page fetch ---------- */
 
 function hasPost(html) {
   return /__UNIVERSAL_DATA_FOR_REHYDRATION__|SIGI_STATE/.test(html);
@@ -293,27 +293,27 @@ async function fetchPage(url) {
       });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const t = await r.text();
-      if (!hasPost(t)) throw new Error('без данных поста');
+      if (!hasPost(t)) throw new Error('no post data');
       return t;
     } catch (e) {
-      throw new Error('r.jina.ai не отдал страницу (' + e.message + ').\n' +
-        'Открой пост, Ctrl+U, скопируй html и вставь в поле «вставить html вручную» — это работает всегда.');
+      throw new Error('r.jina.ai did not return the page (' + e.message + ').\n' +
+        'Open the post, press Ctrl+U, copy the HTML and paste it into “paste page HTML manually” — that always works.');
     }
   }
   try {
     const r = await fetch(url, {signal: AbortSignal.timeout(45000)});
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const t = await r.text();
-    if (!hasPost(t)) throw new Error('без данных поста (возможно, заглушка антибота)');
+    if (!hasPost(t)) throw new Error('no post data (possibly an anti-bot shell)');
     return t;
   } catch (e) {
-    throw new Error('прямой запрос к TikTok не сработал (' + e.message + ').\n' +
-      'Включи «использовать r.jina.ai» в настройках (ссылка уйдёт на сторонний сервис) ' +
-      'или вставь html страницы вручную ниже.');
+    throw new Error('direct request to TikTok failed (' + e.message + ').\n' +
+      'Enable “use r.jina.ai” in settings (the URL is sent to a third party) ' +
+      'or paste the page HTML manually below.');
   }
 }
 
-/* ---------- отрисовка ---------- */
+/* ---------- rendering ---------- */
 
 function tag(c) {
   const k = isHevc(c) ? 'h265' : isH264(c) ? 'h264' : '';
@@ -332,16 +332,16 @@ function render(item, html) {
   const author = (item.author || {}).uniqueId || '';
   const desc = (item.desc || '').trim();
   const cover = v.cover || v.originCover || '';
-  const dur = v.duration ? Math.round(v.duration) + ' сек · ' : '';
+  const dur = v.duration ? Math.round(v.duration) + ' s · ' : '';
 
   $('result').classList.remove('hidden');
   $('save').classList.add('hidden');
   $('player').classList.add('hidden');
   $('player').removeAttribute('src');
   $('cover').src = cover || '';
-  $('author').textContent = author ? '@' + author : 'пост';
+  $('author').textContent = author ? '@' + author : 'post';
   $('desc').textContent = desc;
-  $('stats').textContent = dur + (vs.length ? vs.length + ' рендишен(ов)' : 'картинки');
+  $('stats').textContent = dur + (vs.length ? vs.length + ' rendition(s)' : 'images');
 
   const imgs = ((item.imagePost || {}).images) || [];
   if (!vs.length && imgs.length) {
@@ -349,7 +349,7 @@ function render(item, html) {
       const u = urlsOf(im.imageURL, im.image_url)[0] || '';
       return '<a class="opt" href="' + u + '" target="_blank" rel="noreferrer">' +
              '<span class="res">#' + (i + 1) + '</span><span class="sp"></span>' +
-             '<span class="num">открыть</span></a>';
+             '<span class="num">open</span></a>';
     }).join('');
     $('dl').disabled = true;
     $('copy').disabled = true;
@@ -372,7 +372,7 @@ function render(item, html) {
       '<span class="sp"></span>' +
       '<span class="num">' + mbps(r.bitrate) + '</span>' +
       '<span class="num">' + human(r.size) + '</span>' +
-      '<span class="num" data-preview="' + i + '" style="color:var(--acc);cursor:pointer">превью</span>' +
+      '<span class="num" data-preview="' + i + '" style="color:var(--acc);cursor:pointer">preview</span>' +
       '</label>';
   }).join('');
 
@@ -403,7 +403,7 @@ function preview(i) {
       p.play().catch(() => {});
     } else {
       p.onerror = null;
-      showErr('CDN не отдал видео ни по одному зеркалу — попробуй открыть ссылку из блока ниже.');
+      showErr('CDN returned no video on any mirror — try opening the link from the block below.');
     }
   };
   p.src = r.urls[0];
@@ -415,7 +415,7 @@ function showMirrors(r) {
   $('mirrors').innerHTML = r.urls.map((u, i) => {
     let host = '';
     try { host = new URL(u).host.split('.')[0]; } catch (e) { host = '?'; }
-    return '<a href="' + u + '" target="_blank" rel="noreferrer">зеркало ' + (i + 1) +
+    return '<a href="' + u + '" target="_blank" rel="noreferrer">mirror ' + (i + 1) +
            ' · ' + host + '</a>';
   }).join('');
 }
@@ -453,11 +453,11 @@ async function copyLink() {
     t.value = text; document.body.appendChild(t); t.select();
     document.execCommand('copy'); t.remove();
   }
-  $('copy').textContent = 'скопировано';
-  setTimeout(() => { $('copy').textContent = 'копировать ссылку'; }, 1400);
+  $('copy').textContent = 'copied';
+  setTimeout(() => { $('copy').textContent = 'copy link'; }, 1400);
 }
 
-/* ---------- действия ---------- */
+/* ---------- actions ---------- */
 
 async function run() {
   const url = $('url').value.trim();
@@ -467,26 +467,26 @@ async function run() {
   localStorage.setItem('tikhd.useproxy', $('useproxy').checked ? '1' : '0');
   showErr('');
   $('go').disabled = true;
-  $('go').textContent = 'Разбираю…';
+  $('go').textContent = 'Resolving…';
   try {
     const html = await fetchPage(url);
     const item = parseItem(html);
-    if (!item) throw new Error('в html нет данных поста — возможно, это заглушка антибота');
+    if (!item) throw new Error('no post data in this HTML — possibly an anti-bot shell');
     render(item, html);
   } catch (e) {
     showErr(e.message);
   } finally {
     $('go').disabled = false;
-    $('go').textContent = 'Разобрать';
+    $('go').textContent = 'Resolve';
   }
 }
 
 function runRaw() {
   const html = $('raw').value;
-  if (!html.trim()) { showErr('пусто'); return; }
+  if (!html.trim()) { showErr('empty'); return; }
   try {
     const item = parseItem(html);
-    if (!item) throw new Error('в этом html нет данных поста (нужен исходный код страницы поста)');
+    if (!item) throw new Error('this HTML has no post data (paste the original page source of the post)');
     showErr('');
     render(item, html);
   } catch (e) {
@@ -494,7 +494,7 @@ function runRaw() {
   }
 }
 
-/* ---------- события ---------- */
+/* ---------- events ---------- */
 
 $('go').onclick = run;
 $('dl').onclick = download;

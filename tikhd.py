@@ -368,7 +368,7 @@ def tikwm_variants(post_url: str, http: Http, width: int = 0, height: int = 0) -
     )
     data = json.loads(body)
     if data.get("code") not in (0, None):
-        raise RuntimeError(str(data.get("msg") or "tikwm отказал"))
+        raise RuntimeError(str(data.get("msg") or "tikwm failed"))
     d = data.get("data") or {}
     out: list[Variant] = []
     for key, tag in (("hdplay", "hd"), ("play", "sd")):

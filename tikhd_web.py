@@ -85,7 +85,7 @@ def resolve_meta(url: str, backend: str, cookie: str | None, impersonate: str):
     final = tikhd.resolve(url, http)
     aweme_id = tikhd.parse_id(final) or tikhd.parse_id(url)
     if not aweme_id:
-        raise ValueError("в ссылке нет id видео — проверь, что это ссылка на пост TikTok")
+        raise ValueError("no video id in that link — make sure it is a TikTok post URL")
 
     item, used, notes = None, None, []
     for name, fn in tikhd.page_backends(final, aweme_id, http, backend, impersonate):
@@ -101,7 +101,7 @@ def resolve_meta(url: str, backend: str, cookie: str | None, impersonate: str):
         if item:
             used = name
             break
-        notes.append(f"{name}: антибот-заглушка")
+        notes.append(f"{name}: anti-bot shell")
 
     if item is None and backend == "mobile":
         item = tikhd.item_from_mobile(aweme_id, http)
@@ -110,9 +110,9 @@ def resolve_meta(url: str, backend: str, cookie: str | None, impersonate: str):
 
     if item is None:
         raise RuntimeError(
-            "не удалось прочитать страницу: " + ", ".join(notes) + ". "
-            "Попробуй cookie из залогиненного браузера, бэкенд curl или "
-            "явно выбери reader (r.jina.ai — сторонний сервис, ссылка уйдёт наружу)."
+            "could not read the page: " + ", ".join(notes) + ". "
+            "Try a browser cookie, the curl backend, or explicitly choose reader "
+            "(r.jina.ai is a third party; the post URL is sent to it)."
         )
     return item, http, used
 
@@ -160,7 +160,7 @@ def run_job(store: Store, job: dict) -> None:
             job["path"] = zp
             job["size"] = os.path.getsize(zp)
             job["filename"] = job["label"] + ".zip"
-            job["note"] = f"{n} изображений"
+            job["note"] = f"{n} images"
             job["status"] = "done"
             return
 
@@ -185,11 +185,11 @@ def run_job(store: Store, job: dict) -> None:
                 if tikhd.download(job["http"], cand, job["path"], resume=False,
                                   quiet=True, on_progress=cb, error_sink=job["errors"]):
                     ok = True
-                    job["note"] = "через tikwm.com"
+                    job["note"] = "via tikwm.com"
                     break
         if not ok:
             job["status"] = "error"
-            job["error"] = (job["errors"][0] if job["errors"] else "все CDN-зеркала отказали")
+            job["error"] = (job["errors"][0] if job["errors"] else "all CDN mirrors failed")
             return
         if job.get("remux"):
             tmp = job["path"] + ".remux.mp4"
@@ -265,13 +265,13 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 job = self.store.jobs.get(m.group(1))
                 if not job:
-                    return self._err("нет такой загрузки", 404)
+                    return self._err("no such job", 404)
                 return self._json(job_json(job))
             m = re.fullmatch(r"/api/jobs/([0-9a-f]{6,20})/file", path)
             if m:
                 job = self.store.jobs.get(m.group(1))
                 if not job or job.get("status") != "done" or not job.get("path"):
-                    return self._err("файл ещё не готов", 404)
+                    return self._err("file is not ready yet", 404)
                 return self._send_file(job["path"], job.get("filename") or "video.mp4")
             return self._err("not found", 404)
         except BrokenPipeError:
@@ -356,7 +356,7 @@ class Handler(BaseHTTPRequestHandler):
 def api_resolve(store: Store, body: dict) -> dict:
     url = str(body.get("url") or "").strip()
     if not url:
-        raise ValueError("вставь ссылку")
+        raise ValueError("paste a link")
     backend = body.get("backend") if body.get("backend") in BACKENDS else "direct"
     cookie = (body.get("cookie") or "").strip() or None
     sort = body.get("sort") if body.get("sort") in ("resolution", "bitrate") else "resolution"
@@ -374,7 +374,7 @@ def api_resolve(store: Store, body: dict) -> dict:
     if not variants:
         images = (item.get("imagePost") or {}).get("images") or []
         if not images:
-            raise ValueError("в посте нет ни видео, ни картинок")
+            raise ValueError("post has neither video nor images")
         key = store.add_resolved({"kind": "slideshow", "item": item, "http": http_client,
                                   "variants": [], "url": url})
         return {
@@ -382,7 +382,7 @@ def api_resolve(store: Store, body: dict) -> dict:
             "author": author.get("uniqueId") or "", "desc": desc, "cover": cover,
             "duration": float(video.get("duration") or 0),
             "best": 0, "renditions": [{"i": 0, "res": "images", "bitrate": 0,
-                                       "size": 0, "codec": "", "gear": f"{len(images)} файлов",
+                                       "size": 0, "codec": "", "gear": f"{len(images)} files",
                                        "url": ""}],
         }
 
@@ -407,7 +407,7 @@ def api_new_job(store: Store, body: dict) -> dict:
     key = str(body.get("key") or "")
     rec = store.resolved.get(key)
     if not rec:
-        raise ValueError("сессия устарела — разбери ссылку заново")
+        raise ValueError("session expired — resolve the link again")
     idx = int(body.get("index") or 0)
     jid = uuid.uuid4().hex[:10]
     author = (rec["item"].get("author") or {}).get("uniqueId") or "tiktok"
@@ -427,7 +427,7 @@ def api_new_job(store: Store, body: dict) -> dict:
         job["path"] = os.path.join(store.outdir, jid + ".zip")
     else:
         if not rec["variants"]:
-            raise ValueError("нет доступных рендишенов")
+            raise ValueError("no renditions available")
         idx = max(0, min(idx, len(rec["variants"]) - 1))
         v = rec["variants"][idx]
         short = min(v.width, v.height) if v.width and v.height else 0
@@ -450,7 +450,7 @@ HTML = r"""<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>tikhd — локальный загрузчик</title>
+<title>tikhd — local downloader</title>
 <style>
   :root{
     --bg:#0c0d11; --card:#15171d; --card2:#1b1e26; --line:#262a34;
@@ -537,38 +537,38 @@ HTML = r"""<!doctype html>
 <div class="wrap">
   <header>
     <div class="logo">tikhd<span>.</span></div>
-    <div class="sub">лучший рендишен без вотермарки · локально; сторонние сервисы только по явному выбору</div>
+    <div class="sub">best rendition, no watermark · local; third-party services only on explicit opt-in</div>
   </header>
 
   <section class="card">
     <div class="row">
       <input id="url" autofocus spellcheck="false"
-             placeholder="https://www.tiktok.com/@user/video/7... или vm.tiktok.com/...">
-      <button class="primary" id="go">Разобрать</button>
+             placeholder="https://www.tiktok.com/@user/video/7... or vm.tiktok.com/...">
+      <button class="primary" id="go">Resolve</button>
     </div>
     <details>
-      <summary>настройки</summary>
+      <summary>settings</summary>
       <div class="grid">
-        <label>бэкенд
+        <label>backend
           <select id="backend">
-            <option value="direct">direct — обычный запрос (по умолчанию)</option>
-            <option value="auto">auto — direct, потом curl_cffi (если стоит)</option>
-            <option value="curl">curl — TLS как у Chrome</option>
-            <option value="reader">reader — через r.jina.ai (сторонний сервис)</option>
+            <option value="direct">direct — plain request (default)</option>
+            <option value="auto">auto — direct, then curl_cffi (if installed)</option>
+            <option value="curl">curl — Chrome-like TLS</option>
+            <option value="reader">reader — via r.jina.ai (third party)</option>
             <option value="mobile">mobile — app API</option>
           </select>
         </label>
-        <label>приоритет
+        <label>priority
           <select id="sort">
-            <option value="resolution">сначала разрешение</option>
-            <option value="bitrate">сначала битрейт</option>
+            <option value="resolution">resolution first</option>
+            <option value="bitrate">bitrate first</option>
           </select>
         </label>
-        <label class="wide">cookie (если страница не отдаётся)
+        <label class="wide">cookie (if the page is blocked)
           <input id="cookie" spellcheck="false" placeholder="tt_webid_v2=...; ttwid=...">
         </label>
       </div>
-      <p class="hint">direct и auto не обращаются к сторонним сервисам. reader отправляет ссылку на r.jina.ai — выбирай его явно. cookie хранится только в этом браузере.</p>
+      <p class="hint">direct and auto never contact third parties. reader sends the URL to r.jina.ai — choose it explicitly. cookie stays in this browser only.</p>
     </details>
     <div class="err hidden" id="err"></div>
   </section>
@@ -584,21 +584,21 @@ HTML = r"""<!doctype html>
     </div>
     <div class="list" id="list"></div>
     <div class="actions">
-      <button class="primary" id="dl">Скачать</button>
-      <label class="chk"><input type="checkbox" id="remux"> перепаковать в чистый mp4</label>
-      <label class="chk" title="При 403 от CDN ссылка на пост уйдёт на tikwm.com"><input type="checkbox" id="fallback"> при 403 — через tikwm.com (сторонний сервис)</label>
-      <label class="chk"><input type="checkbox" id="autosave" checked> сразу в «Загрузки»</label>
+      <button class="primary" id="dl">Download</button>
+      <label class="chk"><input type="checkbox" id="remux"> remux to clean mp4</label>
+      <label class="chk" title="On CDN 403 the post URL is sent to tikwm.com"><input type="checkbox" id="fallback"> on 403 — retry via tikwm.com (third party)</label>
+      <label class="chk"><input type="checkbox" id="autosave" checked> auto-save to Downloads</label>
       <span class="stats" id="via"></span>
     </div>
     <video id="player" class="hidden" controls playsinline></video>
   </section>
 
   <section class="card hidden" id="jobs">
-    <h2>загрузки</h2>
+    <h2>downloads</h2>
     <div id="joblist"></div>
   </section>
 
-  <footer>файлы в ~/.tikhd · поток с CDN идёт напрямую в этот процесс; r.jina.ai и tikwm.com — только по явному выбору</footer>
+  <footer>files in ~/.tikhd · CDN stream goes straight to this process; r.jina.ai and tikwm.com only on explicit opt-in</footer>
 </div>
 
 <script>
@@ -626,7 +626,7 @@ function human(n) {
   while (x >= 1024 && i < u.length - 1) { x /= 1024; i++; }
   return (i ? x.toFixed(1) : x) + ' ' + u[i];
 }
-const mbps = (b) => b ? (b/1e6).toFixed(2) + ' Мбит/с' : '?';
+const mbps = (b) => b ? (b/1e6).toFixed(2) + ' Mbps' : '?';
 
 async function api(path, body) {
   const r = await fetch(path, body ? {
@@ -656,11 +656,11 @@ function render(d) {
   $('result').classList.remove('hidden');
   $('jobs').classList.remove('hidden');
   $('cover').src = d.cover || '';
-  $('author').textContent = d.author ? '@' + d.author : 'пост';
+  $('author').textContent = d.author ? '@' + d.author : 'post';
   $('desc').textContent = d.desc || '';
-  const dur = d.duration ? Math.round(d.duration) + ' сек · ' : '';
-  $('stats').textContent = dur + d.renditions.length + ' рендишен(ов)';
-  $('via').textContent = d.backend ? 'метаданные: ' + d.backend : '';
+  const dur = d.duration ? Math.round(d.duration) + ' s · ' : '';
+  $('stats').textContent = dur + d.renditions.length + ' rendition(s)';
+  $('via').textContent = d.backend ? 'metadata: ' + d.backend : '';
 
   $('list').innerHTML = d.renditions.map((r, idx) => `
     <label class="opt ${idx === selected ? 'sel' : ''}" data-i="${idx}">
@@ -670,7 +670,7 @@ function render(d) {
       <span class="sp"></span>
       <span class="num">${mbps(r.bitrate)}</span>
       <span class="num">${r.size ? human(r.size) : ''}</span>
-      ${r.url ? '<span class="num" data-preview="' + idx + '" style="color:var(--acc);cursor:pointer">превью</span>' : ''}
+      ${r.url ? '<span class="num" data-preview="' + idx + '" style="color:var(--acc);cursor:pointer">preview</span>' : ''}
     </label>`).join('');
 
   $('list').querySelectorAll('.opt').forEach(el => {
@@ -681,7 +681,7 @@ function render(d) {
     });
   });
   $('dl').disabled = false;
-  $('dl').textContent = d.kind === 'slideshow' ? 'Скачать картинки' : 'Скачать';
+  $('dl').textContent = d.kind === 'slideshow' ? 'Download images' : 'Download';
 }
 
 function preview(i) {
@@ -698,7 +698,7 @@ async function resolve() {
   save();
   showErr('');
   $('go').disabled = true;
-  $('go').textContent = 'Разбираю…';
+  $('go').textContent = 'Resolving…';
   $('result').classList.add('hidden');
   try {
     const d = await api('/api/resolve', {
@@ -711,7 +711,7 @@ async function resolve() {
     showErr(e.message);
   } finally {
     $('go').disabled = false;
-    $('go').textContent = 'Разобрать';
+    $('go').textContent = 'Resolve';
   }
 }
 
@@ -748,10 +748,10 @@ function jobHtml(j) {
   let status = '';
   if (j.status === 'running' || j.status === 'queued')
     status = (j.total ? human(j.got) + ' / ' + human(j.total) : human(j.got)) +
-             (j.speed ? ' · ' + human(j.speed) + '/с' : '');
+             (j.speed ? ' · ' + human(j.speed) + '/s' : '');
   else if (j.status === 'done')
     status = human(j.size) + (j.note ? ' · ' + j.note : '');
-  else status = 'ошибка';
+  else status = 'error';
 
   let fine = '';
   if (j.probe && j.probe.width) {
@@ -759,13 +759,13 @@ function jobHtml(j) {
            (j.probe.codec || '?') + ' · ' + mbps(j.probe.bitrate);
   }
   const link = j.status === 'done'
-    ? '<a href="/api/jobs/' + j.id + '/file">сохранить файл</a>' : '';
+    ? '<a href="/api/jobs/' + j.id + '/file">save file</a>' : '';
   return `<div class="job ${cls}">
     <div class="top">
       <span class="name">${j.filename || j.label || j.id}</span>
       <span class="st">${status}</span>
       ${link}
-      <button class="x" data-drop="${j.id}" title="удалить">✕</button>
+      <button class="x" data-drop="${j.id}" title="delete">✕</button>
     </div>
     <div class="bar"><i style="width:${pct}%"></i></div>
     ${j.error ? '<div class="why">' + j.error + '</div>' : ''}
@@ -834,12 +834,12 @@ def main(argv=None) -> int:
     try:
         srv = ThreadingHTTPServer((args.host, args.port), Handler)
     except OSError as e:
-        tikhd.die(f"не могу занять {args.host}:{args.port} — {e}. Возьми другой порт: --port 8788")
+        tikhd.die(f"cannot bind {args.host}:{args.port} — {e}. Try another port: --port 8788")
 
     url = f"http://{args.host}:{args.port}/"
     print(f"tikhd-web  {url}")
-    print(f"файлы      {args.out}")
-    print("ctrl-c чтобы остановить")
+    print(f"files      {args.out}")
+    print("ctrl-c to stop")
     want_open = args.open_browser
     if want_open is None:
         want_open = sys.stdout.isatty()
@@ -848,7 +848,7 @@ def main(argv=None) -> int:
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
-        print("\nпока")
+        print("\nbye")
     finally:
         srv.server_close()
     return 0
