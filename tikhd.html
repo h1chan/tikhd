@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tikhd — без сервера</title>
+<style>
+  :root{
+    --bg:#0c0d11; --card:#15171d; --card2:#1b1e26; --line:#262a34;
+    --tx:#e9ecf2; --dim:#8b93a5; --acc:#25f4ee; --acc2:#fe2c55;
+    --ok:#3ddc84; --bad:#ff5d6c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--tx);
+    font:15px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  .wrap{max-width:920px;margin:0 auto;padding:34px 18px 80px}
+  header{display:flex;align-items:baseline;gap:12px;margin-bottom:8px;flex-wrap:wrap}
+  .logo{font-size:26px;font-weight:700;letter-spacing:-.5px}
+  .logo span{color:var(--acc2)}
+  .sub{color:var(--dim);font-size:13px}
+  .note{color:#5b6272;font-size:12px;margin:0 0 20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:16px;margin-bottom:16px}
+  .row{display:flex;gap:10px}
+  input,select,button,textarea{font:inherit;color:var(--tx);background:var(--card2);
+    border:1px solid var(--line);border-radius:10px;padding:11px 13px;outline:none}
+  input{flex:1;min-width:0}
+  input:focus,select:focus,textarea:focus{border-color:#3a4152}
+  button{cursor:pointer;font-weight:600;transition:.15s}
+  button:hover{border-color:#3a4152}
+  button.primary{background:linear-gradient(100deg,var(--acc),#39d0ff);
+    color:#041014;border:0}
+  button.primary:hover{filter:brightness(1.08)}
+  button.sm{padding:7px 11px;font-size:12px;border-radius:8px}
+  button:disabled{opacity:.45;cursor:default;filter:none}
+  details{margin-top:12px}
+  summary{cursor:pointer;color:var(--dim);font-size:13px;user-select:none}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .grid label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--dim)}
+  .grid label.wide{grid-column:1/-1}
+  .hint{color:var(--dim);font-size:12px;margin:10px 0 0;line-height:1.5}
+  .chkline{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim);
+    margin-top:12px;cursor:pointer}
+  .chkline input{flex:none;width:16px;height:16px;accent-color:var(--acc)}
+  .err{color:var(--bad);font-size:13px;margin-top:10px;white-space:pre-wrap}
+  .hidden{display:none!important}
+  .meta{display:flex;gap:14px;align-items:flex-start;margin-bottom:14px}
+  .meta img{width:86px;height:114px;object-fit:cover;border-radius:10px;
+    background:var(--card2);flex:none}
+  .author{font-weight:700}
+  .desc{color:var(--dim);font-size:13px;margin-top:4px;max-height:62px;overflow:hidden}
+  .stats{color:var(--dim);font-size:12px;margin-top:6px}
+  .list{display:flex;flex-direction:column;gap:6px;margin:14px 0}
+  .opt{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);
+    border-radius:10px;cursor:pointer;background:var(--card2)}
+  .opt:hover{border-color:#3a4152}
+  .opt.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+  .opt input{flex:none;width:16px;height:16px;accent-color:var(--acc)}
+  .res{font-weight:700;min-width:92px}
+  .tag{font-size:11px;color:#041014;background:var(--dim);border-radius:5px;padding:1px 6px;
+    font-weight:700;text-transform:uppercase}
+  .tag.h264{background:#7ee787}.tag.h265{background:#b9a4ff}
+  .sp{flex:1}
+  .num{color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums;
+    text-align:right;min-width:88px}
+  .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  video{width:100%;max-height:520px;margin-top:14px;border-radius:12px;background:#000}
+  textarea{width:100%;min-height:150px;resize:vertical;font-family:ui-monospace,monospace;
+    font-size:12px;margin-top:10px}
+  .drop{border:1px dashed var(--line);border-radius:10px;padding:14px;text-align:center;
+    color:var(--dim);font-size:12px;margin-top:10px}
+  .drop.over{border-color:var(--acc);color:var(--tx)}
+  .save{background:#10221a;border:1px solid #1f4a35;color:#b8f0cf;border-radius:10px;
+    padding:12px;font-size:13px;margin-top:12px;line-height:1.5}
+  .save code{background:#0a1510;padding:1px 5px;border-radius:4px}
+  .mirrors{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
+  .mirrors a{color:var(--acc);font-size:12px;text-decoration:none}
+  .mirrors a:hover{text-decoration:underline}
+  footer{color:#5b6272;font-size:12px;text-align:center;margin-top:26px}
+  @media(max-width:620px){.grid{grid-template-columns:1fr}.row{flex-direction:column}
+    .res{min-width:auto}.num{min-width:70px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">tikhd<span>.</span></div>
+    <div class="sub">один файл, без сервера и установки</div>
+  </header>
+  <p class="note">html + css + js. открывается двойным кликом, работает из файла. Сторонние сервисы — только по явному выбору.</p>
+
+  <section class="card">
+    <div class="row">
+      <input id="url" autofocus spellcheck="false"
+             placeholder="https://www.tiktok.com/@user/video/7... или vm.tiktok.com/...">
+      <button class="primary" id="go">Разобрать</button>
+    </div>
+    <details>
+      <summary>настройки</summary>
+      <div class="grid">
+        <label>приоритет
+          <select id="sort">
+            <option value="resolution">сначала разрешение</option>
+            <option value="bitrate">сначала битрейт</option>
+          </select>
+        </label>
+        <label>кодек
+          <select id="codec">
+            <option value="auto">как есть</option>
+            <option value="h264">только h264</option>
+            <option value="hevc">только h265</option>
+          </select>
+        </label>
+      </div>
+      <label class="chkline"><input type="checkbox" id="useproxy"> использовать r.jina.ai
+        (сторонний сервис — ссылка на пост уходит на r.jina.ai)</label>
+      <p class="hint">По умолчанию страница запрашивается напрямую с TikTok (из файла браузер
+        обычно блокирует это через CORS). Можно включить r.jina.ai или вставить html
+        страницы вручную ниже — последний способ работает всегда.</p>
+    </details>
+    <div class="err hidden" id="err"></div>
+  </section>
+
+  <section class="card hidden" id="result">
+    <div class="meta">
+      <img id="cover" alt="">
+      <div style="min-width:0">
+        <div class="author" id="author"></div>
+        <div class="desc" id="desc"></div>
+        <div class="stats" id="stats"></div>
+      </div>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="actions">
+      <button class="primary" id="dl">Скачать</button>
+      <button class="sm" id="copy">копировать ссылку</button>
+      <button class="sm" id="open">открыть в новой вкладке</button>
+    </div>
+    <div class="save hidden" id="save">
+      Браузер не даёт странице писать файл на диск напрямую (CORS на CDN открыт только
+      для tiktok.com), поэтому: если открылось видео — правый клик → <b>«Сохранить видео как…»</b>.
+      Либо скопируй ссылку и отдай её <code>curl -O</code>, <code>wget</code>, aria2 или IDM —
+      так скачается сразу в максимальном качестве.
+      <div class="mirrors" id="mirrors"></div>
+    </div>
+    <video id="player" class="hidden" controls playsinline></video>
+  </section>
+
+  <section class="card">
+    <details id="manualBox">
+      <summary>вставить html страницы вручную (работает всегда)</summary>
+      <p class="hint">Открой пост в браузере → Ctrl+U (исходный код) → Ctrl+A → Ctrl+C → вставь сюда.
+        Или сохрани страницу через Ctrl+S и перетащи .html файл в поле ниже.</p>
+      <textarea id="raw" spellcheck="false" placeholder="<!doctype html>…"></textarea>
+      <div class="drop" id="drop">перетащи сюда .html файл</div>
+      <div class="actions" style="margin-top:10px">
+        <button class="primary" id="parseRaw">Разобрать вставленное</button>
+      </div>
+    </details>
+  </section>
+
+  <footer>ничего не устанавливается и никуда не логинится · данные поста берутся из его же html</footer>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let current = null, selected = 0;
+
+const S = {
+  sort: localStorage.getItem('tikhd.sort') || 'resolution',
+  codec: localStorage.getItem('tikhd.codec') || 'auto',
+  useproxy: localStorage.getItem('tikhd.useproxy') === '1',
+};
+
+const human = (n) => {
+  if (!n) return '';
+  const u = ['B','KiB','MiB','GiB']; let i = 0, x = n;
+  while (x >= 1024 && i < u.length - 1) { x /= 1024; i++; }
+  return (i ? x.toFixed(1) : x) + ' ' + u[i];
+};
+const mbps = (b) => b ? (b / 1e6).toFixed(2) + ' Мбит/с' : '?';
+
+function statusText(c) {
+  const m = {10204:'пост удалён или недоступен в регионе', 10216:'пост приватный',
+             10221:'нужен логин', 10222:'пост приватный'};
+  return m[c] || ('statusCode=' + c);
+}
+
+/* ---------- разбор html ---------- */
+
+function scriptJson(html, id) {
+  const re = new RegExp('<script[^>]+id="' + id + '"[^>]*>([\\s\\S]*?)<\\/script>');
+  const m = html.match(re);
+  if (!m) return null;
+  try { return JSON.parse(m[1]); } catch (e) { return null; }
+}
+
+function parseItem(html) {
+  const uni = scriptJson(html, '__UNIVERSAL_DATA_FOR_REHYDRATION__');
+  if (uni) {
+    const vd = (uni.__DEFAULT_SCOPE__ || {})['webapp.video-detail'];
+    if (vd) {
+      if (vd.statusCode && vd.statusCode !== 0) throw new Error(statusText(vd.statusCode));
+      const item = ((vd.itemInfo || {}).itemStruct);
+      if (item) return item;
+    }
+  }
+  const sigi = scriptJson(html, 'SIGI_STATE');
+  if (sigi) {
+    const mod = sigi.ItemModule || {};
+    const first = Object.keys(mod)[0];
+    if (first) return mod[first];
+  }
+  return null;
+}
+
+const isHevc = (c) => /bytevc1|h265|hevc|hvc1|hev1/i.test(c || '');
+const isH264 = (c) => /h264|avc/i.test(c || '');
+
+function urlsOf(...objs) {
+  const out = [];
+  for (const o of objs) {
+    if (!o) continue;
+    if (typeof o === 'string') out.push(o);
+    else if (Array.isArray(o)) out.push(...o.filter(u => typeof u === 'string'));
+    else if (Array.isArray(o.UrlList)) out.push(...o.UrlList);
+    else if (Array.isArray(o.url_list)) out.push(...o.url_list);
+  }
+  return [...new Set(out.filter(Boolean))];
+}
+
+function variantsOf(item) {
+  const v = item.video || {};
+  const W = +(v.width || 0), H = +(v.height || 0), out = [];
+
+  for (const b of v.bitrateInfo || []) {
+    const pa = b.PlayAddr || b.play_addr || {};
+    const urls = urlsOf(pa);
+    if (!urls.length) continue;
+    out.push({urls, w: +(pa.Width || pa.width || W), h: +(pa.Height || pa.height || H),
+      bitrate: +(b.Bitrate || b.bit_rate || 0), size: +(b.DataSize || pa.DataSize || 0),
+      codec: b.CodecType || b.codec_type || '', gear: b.GearName || b.gear_name || ''});
+  }
+  for (const b of v.bit_rate || []) {
+    const pa = b.play_addr || b.PlayAddr || {};
+    const urls = urlsOf(pa);
+    if (!urls.length) continue;
+    out.push({urls, w: +(pa.width || pa.Width || W), h: +(pa.height || pa.Height || H),
+      bitrate: +(b.bit_rate || b.Bitrate || 0), size: +(pa.data_size || pa.DataSize || 0),
+      codec: b.is_h265 ? 'h265' : 'h264', gear: b.gear_name || ''});
+  }
+  const plain = urlsOf(v.playAddr, v.play_addr);
+  if (plain.length) out.push({urls: plain, w: W, h: H, bitrate: 0, size: 0,
+    codec: '', gear: 'play_addr'});
+
+  const seen = new Map();
+  for (const x of out) {
+    const k = [Math.floor(x.bitrate / 1000), x.w, x.h, (x.codec || '').toLowerCase(),
+               Math.floor(x.size / 4096)].join('|');
+    if (seen.has(k)) seen.get(k).urls.push(...x.urls.filter(u => !seen.get(k).urls.includes(u)));
+    else seen.set(k, x);
+  }
+  return [...seen.values()];
+}
+
+const cmp = (a, b) => {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i];
+  return 0;
+};
+
+function pick(vs, codec, sort) {
+  let pool = vs;
+  if (codec === 'h264') { const m = vs.filter(x => isH264(x.codec)); if (m.length) pool = m; }
+  if (codec === 'hevc') { const m = vs.filter(x => isHevc(x.codec)); if (m.length) pool = m; }
+  const key = sort === 'bitrate'
+    ? (x => [x.bitrate, x.w * x.h, x.size])
+    : (x => [x.w * x.h, x.bitrate, x.size]);
+  return pool.slice().sort((a, b) => cmp(key(a), key(b))).pop();
+}
+
+/* ---------- загрузка страницы ---------- */
+
+function hasPost(html) {
+  return /__UNIVERSAL_DATA_FOR_REHYDRATION__|SIGI_STATE/.test(html);
+}
+
+async function fetchPage(url) {
+  if ($('useproxy').checked) {
+    try {
+      const r = await fetch('https://r.jina.ai/' + url, {
+        headers: {'X-Return-Format': 'html'},
+        signal: AbortSignal.timeout(45000)
+      });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const t = await r.text();
+      if (!hasPost(t)) throw new Error('без данных поста');
+      return t;
+    } catch (e) {
+      throw new Error('r.jina.ai не отдал страницу (' + e.message + ').\n' +
+        'Открой пост, Ctrl+U, скопируй html и вставь в поле «вставить html вручную» — это работает всегда.');
+    }
+  }
+  try {
+    const r = await fetch(url, {signal: AbortSignal.timeout(45000)});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const t = await r.text();
+    if (!hasPost(t)) throw new Error('без данных поста (возможно, заглушка антибота)');
+    return t;
+  } catch (e) {
+    throw new Error('прямой запрос к TikTok не сработал (' + e.message + ').\n' +
+      'Включи «использовать r.jina.ai» в настройках (ссылка уйдёт на сторонний сервис) ' +
+      'или вставь html страницы вручную ниже.');
+  }
+}
+
+/* ---------- отрисовка ---------- */
+
+function tag(c) {
+  const k = isHevc(c) ? 'h265' : isH264(c) ? 'h264' : '';
+  return k ? '<span class="tag ' + k + '">' + k + '</span>' : '';
+}
+
+function showErr(msg) {
+  const e = $('err');
+  e.textContent = msg;
+  e.classList.toggle('hidden', !msg);
+}
+
+function render(item, html) {
+  const v = item.video || {};
+  const vs = variantsOf(item);
+  const author = (item.author || {}).uniqueId || '';
+  const desc = (item.desc || '').trim();
+  const cover = v.cover || v.originCover || '';
+  const dur = v.duration ? Math.round(v.duration) + ' сек · ' : '';
+
+  $('result').classList.remove('hidden');
+  $('save').classList.add('hidden');
+  $('player').classList.add('hidden');
+  $('player').removeAttribute('src');
+  $('cover').src = cover || '';
+  $('author').textContent = author ? '@' + author : 'пост';
+  $('desc').textContent = desc;
+  $('stats').textContent = dur + (vs.length ? vs.length + ' рендишен(ов)' : 'картинки');
+
+  const imgs = ((item.imagePost || {}).images) || [];
+  if (!vs.length && imgs.length) {
+    $('list').innerHTML = imgs.map((im, i) => {
+      const u = urlsOf(im.imageURL, im.image_url)[0] || '';
+      return '<a class="opt" href="' + u + '" target="_blank" rel="noreferrer">' +
+             '<span class="res">#' + (i + 1) + '</span><span class="sp"></span>' +
+             '<span class="num">открыть</span></a>';
+    }).join('');
+    $('dl').disabled = true;
+    $('copy').disabled = true;
+    $('open').disabled = true;
+    current = {kind: 'images', rends: []};
+    return;
+  }
+
+  const sorted = vs.slice().sort((a, b) => cmp([a.w * a.h, a.bitrate, a.size],
+                                               [b.w * b.h, b.bitrate, b.size]));
+  const best = pick(vs, $('codec').value, $('sort').value);
+  current = {kind: 'video', rends: sorted, best};
+  selected = sorted.indexOf(best);
+
+  $('list').innerHTML = sorted.map((r, i) => {
+    const res = (r.w && r.h) ? [Math.min(r.w, r.h), Math.max(r.w, r.h)].join('x') : '?';
+    return '<label class="opt ' + (i === selected ? 'sel' : '') + '" data-i="' + i + '">' +
+      '<input type="radio" name="r" ' + (i === selected ? 'checked' : '') + '>' +
+      '<span class="res">' + res + '</span>' + tag(r.codec) +
+      '<span class="sp"></span>' +
+      '<span class="num">' + mbps(r.bitrate) + '</span>' +
+      '<span class="num">' + human(r.size) + '</span>' +
+      '<span class="num" data-preview="' + i + '" style="color:var(--acc);cursor:pointer">превью</span>' +
+      '</label>';
+  }).join('');
+
+  $('list').querySelectorAll('.opt').forEach(el => {
+    el.addEventListener('click', (ev) => {
+      if (ev.target.dataset.preview !== undefined) {
+        ev.preventDefault();
+        preview(+ev.target.dataset.preview);
+        return;
+      }
+      selected = +el.dataset.i;
+      $('list').querySelectorAll('.opt').forEach(o => o.classList.toggle('sel', o === el));
+    });
+  });
+
+  $('dl').disabled = false;
+  $('copy').disabled = false;
+  $('open').disabled = false;
+}
+
+function preview(i) {
+  const r = current.rends[i];
+  const p = $('player');
+  let k = 0;
+  p.onerror = () => {
+    if (++k < r.urls.length) {
+      p.src = r.urls[k];
+      p.play().catch(() => {});
+    } else {
+      p.onerror = null;
+      showErr('CDN не отдал видео ни по одному зеркалу — попробуй открыть ссылку из блока ниже.');
+    }
+  };
+  p.src = r.urls[0];
+  p.classList.remove('hidden');
+  p.play().catch(() => {});
+}
+
+function showMirrors(r) {
+  $('mirrors').innerHTML = r.urls.map((u, i) => {
+    let host = '';
+    try { host = new URL(u).host.split('.')[0]; } catch (e) { host = '?'; }
+    return '<a href="' + u + '" target="_blank" rel="noreferrer">зеркало ' + (i + 1) +
+           ' · ' + host + '</a>';
+  }).join('');
+}
+
+function filename() {
+  const a = ($('author').textContent || '@tiktok').replace(/^@/, '');
+  const r = current.rends[selected];
+  const res = r && r.h ? Math.min(r.w, r.h) + 'p' : 'best';
+  return '@' + a + '_' + res + '.mp4';
+}
+
+function download() {
+  const r = current && current.rends[selected];
+  if (!r) return;
+  const a = document.createElement('a');
+  a.href = r.urls[0];
+  a.download = filename();
+  a.rel = 'noreferrer';
+  a.target = '_blank';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  showMirrors(r);
+  $('save').classList.remove('hidden');
+}
+
+async function copyLink() {
+  const r = current && current.rends[selected];
+  if (!r) return;
+  const text = r.urls.join('\n');
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    const t = document.createElement('textarea');
+    t.value = text; document.body.appendChild(t); t.select();
+    document.execCommand('copy'); t.remove();
+  }
+  $('copy').textContent = 'скопировано';
+  setTimeout(() => { $('copy').textContent = 'копировать ссылку'; }, 1400);
+}
+
+/* ---------- действия ---------- */
+
+async function run() {
+  const url = $('url').value.trim();
+  if (!url) return;
+  localStorage.setItem('tikhd.sort', $('sort').value);
+  localStorage.setItem('tikhd.codec', $('codec').value);
+  localStorage.setItem('tikhd.useproxy', $('useproxy').checked ? '1' : '0');
+  showErr('');
+  $('go').disabled = true;
+  $('go').textContent = 'Разбираю…';
+  try {
+    const html = await fetchPage(url);
+    const item = parseItem(html);
+    if (!item) throw new Error('в html нет данных поста — возможно, это заглушка антибота');
+    render(item, html);
+  } catch (e) {
+    showErr(e.message);
+  } finally {
+    $('go').disabled = false;
+    $('go').textContent = 'Разобрать';
+  }
+}
+
+function runRaw() {
+  const html = $('raw').value;
+  if (!html.trim()) { showErr('пусто'); return; }
+  try {
+    const item = parseItem(html);
+    if (!item) throw new Error('в этом html нет данных поста (нужен исходный код страницы поста)');
+    showErr('');
+    render(item, html);
+  } catch (e) {
+    showErr(e.message);
+  }
+}
+
+/* ---------- события ---------- */
+
+$('go').onclick = run;
+$('dl').onclick = download;
+$('copy').onclick = copyLink;
+$('open').onclick = () => {
+  const r = current && current.rends[selected];
+  if (r) window.open(r.urls[0], '_blank', 'noreferrer');
+};
+$('parseRaw').onclick = runRaw;
+$('url').addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
+
+$('sort').value = S.sort;
+$('codec').value = S.codec;
+$('useproxy').checked = S.useproxy;
+$('sort').onchange = $('codec').onchange = () => {
+  if (current && current.kind === 'video') {
+    const best = pick(current.rends, $('codec').value, $('sort').value);
+    selected = current.rends.indexOf(best);
+    $('list').querySelectorAll('.opt').forEach((o, i) => {
+      o.classList.toggle('sel', i === selected);
+      o.querySelector('input').checked = i === selected;
+    });
+  }
+};
+
+const drop = $('drop');
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', async e => {
+  e.preventDefault();
+  drop.classList.remove('over');
+  const f = e.dataTransfer.files[0];
+  if (!f) return;
+  $('raw').value = await f.text();
+  runRaw();
+});
+
+const preset = new URLSearchParams(location.search).get('url');
+if (preset) { $('url').value = preset; run(); }
+</script>
+</body>
+</html>

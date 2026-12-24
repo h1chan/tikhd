@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+tikhd — one command, two modes.
+
+    tikhd <url> [-o file.mp4] [--list] [--sort bitrate] [--codec h264] ...
+    tikhd serve [-p 8787] [-H 0.0.0.0] [-o ~/.tikhd] [--no-open]
+
+Download flags:  tikhd --help
+Server flags:    tikhd serve --help
+"""
+
+import os
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+import tikhd      # noqa: E402
+import tikhd_web  # noqa: E402
+
+WEB_WORDS = {"serve", "web", "ui", "site", "server"}
+PAGE_WORDS = {"page", "html", "static"}
+
+
+def main() -> int:
+    argv = sys.argv[1:]
+
+    if argv and argv[0] in WEB_WORDS:
+        return tikhd_web.main(argv[1:])
+
+    if argv and argv[0] in PAGE_WORDS:
+        import urllib.parse
+        import webbrowser
+
+        path = os.path.join(HERE, "tikhd.html")
+        url = "file://" + path
+        if len(argv) > 1:
+            url += "?url=" + urllib.parse.quote(argv[1], safe="")
+        print(url)
+        try:
+            webbrowser.open(url)
+        except Exception:
+            pass
+        return 0
+
+    if argv and argv[0] in ("-V", "--version"):
+        print("tikhd 1.0")
+        return 0
+
+    if not argv:
+        tikhd.main(["--help"])  # prints help, exits 0
+        return 0
+
+    return tikhd.main(argv)
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except KeyboardInterrupt:
+        sys.stderr.write("\n")
+        raise SystemExit(130)
